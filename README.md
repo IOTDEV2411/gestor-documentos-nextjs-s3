@@ -94,3 +94,13 @@ npm run dev
 ```
 
 4. Abre [http://localhost:3000](http://localhost:3000).
+
+<!-- BEGIN cc:que-se-valora -->
+¡Hola! Aquí te explico un poco qué es lo que miramos cuando corregimos tu proyecto "Documents". Así te haces una idea de dónde poner el foco.
+
+## 📋 Qué se valora
+
+Lo que más pesa es que tu proyecto funcione como se espera y que cumpla con todo lo que pide el enunciado. También es importante que tu código esté bien escrito y organizado, con una buena estructura. La documentación que incluyas y las decisiones que tomes en el proyecto también se valoran, aunque en menor medida. Y, por supuesto, el vídeo demo es una parte importante para que nos demuestres lo que has hecho.
+
+Recuerda que el enunciado es la guía principal y la evaluación no te penalizará por cosas que no se pidan explícitamente en él.
+<!-- END cc:que-se-valora -->
