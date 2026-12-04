@@ -1,0 +1,21 @@
+<!--
+  CORS del bucket "documents". RustFS lo aplica al arrancar (bootstrap de la imagen oficial).
+  Aunque la extensión es .json (el entrypoint de RustFS solo busca <bucket>.json), el contenido
+  es el XML estándar de S3: `rc bucket cors set` acepta JSON o XML, y su JSON no es el de AWS.
+
+  Necesario por las URLs prefirmadas: el navegador sube (PUT) y descarga (GET) directamente
+  contra RustFS, que está en otro origen (localhost:10000) distinto del de la app (localhost:3000).
+  localhost:3100 es la instancia que arrancan los tests de navegador (npm run test:ui).
+-->
+<CORSConfiguration>
+  <CORSRule>
+    <AllowedOrigin>http://localhost:3000</AllowedOrigin>
+    <AllowedOrigin>http://localhost:3100</AllowedOrigin>
+    <AllowedMethod>GET</AllowedMethod>
+    <AllowedMethod>PUT</AllowedMethod>
+    <AllowedMethod>HEAD</AllowedMethod>
+    <AllowedHeader>*</AllowedHeader>
+    <ExposeHeader>ETag</ExposeHeader>
+    <MaxAgeSeconds>3600</MaxAgeSeconds>
+  </CORSRule>
+</CORSConfiguration>

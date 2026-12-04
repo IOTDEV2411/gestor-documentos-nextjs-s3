@@ -1,0 +1,74 @@
+# Infraestructura local del gestor de documentos: MongoDB (metadatos) + RustFS (ficheros, API S3).
+#
+#   docker compose up -d      # arranca los dos servicios
+#   docker compose ps         # deben aparecer como "healthy"
+#   docker compose down       # los para (los datos se conservan en los volúmenes)
+#   docker compose down -v    # los para y BORRA los datos
+#
+# Sigue las convenciones de la infraestructura del curso: red `cc` y puertos desplazados
+# (MongoDB en 27018, RustFS en 10000/10001) para no chocar con instalaciones nativas
+# (p. ej. un mongod de Windows en el 27017). Los puertos del host se pueden cambiar en `.env`.
+# Los puertos se publican solo en 127.0.0.1: accesibles desde este equipo, no desde la red local.
+# MongoDB arranca con usuario administrador (MONGO_ROOT_USER/MONGO_ROOT_PASSWORD de `.env`); el
+# usuario se crea solo la PRIMERA vez, con el volumen vacío (si cambias las credenciales: down -v).
+#
+# La app Next.js NO va en un contenedor: corre en el host con `npm run dev`. Por eso se
+# conecta a `localhost:<puerto del host>` y no a los nombres internos `mongodb` o `rustfs`.
+
+name: documents
+
+services:
+  mongodb:
+    image: mongo:8.2.12
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:?Falta MONGO_ROOT_USER en .env (copia .env.example)}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?Falta MONGO_ROOT_PASSWORD en .env (copia .env.example)}
+    ports:
+      - "127.0.0.1:${MONGODB_HOST_PORT:-27018}:27017"
+    volumes:
+      - mongodb-data:/data/db
+    networks:
+      - cc
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  rustfs:
+    image: rustfs/rustfs:1.0.7
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${RUSTFS_API_HOST_PORT:-10000}:9000" # API S3 (la que usa la app)
+      - "127.0.0.1:${RUSTFS_CONSOLE_HOST_PORT:-10001}:9001" # consola web
+    environment:
+      # Credenciales del administrador de RustFS = las que usa la app para firmar las peticiones S3.
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY_ID:?Falta S3_ACCESS_KEY_ID en .env (copia .env.example)}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_ACCESS_KEY:?Falta S3_SECRET_ACCESS_KEY en .env (copia .env.example)}
+      RUSTFS_REGION: ${S3_REGION:-us-east-1}
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_OBS_LOG_DIRECTORY: "" # logs a stdout (docker compose logs rustfs)
+      # Arranque idempotente: crea el bucket y le aplica CORS (ver infra/rustfs/bootstrap/).
+      RUSTFS_BOOTSTRAP_DIR: /bootstrap
+      RUSTFS_BOOTSTRAP_ENDPOINT: http://localhost:9000
+    volumes:
+      - rustfs-data:/data
+      - ./infra/rustfs/bootstrap:/bootstrap:ro
+    networks:
+      - cc
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:9000/health/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  mongodb-data:
+  rustfs-data:
+
+networks:
+  cc:
+    name: cc
