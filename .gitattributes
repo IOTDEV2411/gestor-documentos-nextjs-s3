@@ -1,0 +1,4 @@
+# Finales de línea LF en el repositorio (Prettier también los exige), aunque se trabaje en Windows.
+* text=auto eol=lf
+*.png binary
+*.ico binary
