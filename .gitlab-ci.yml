@@ -1,0 +1,56 @@
+# Integración continua: en cada push se instalan las dependencias y se ejecutan formato, linter,
+# tests (con cobertura) y build. Si cualquier paso falla, el pipeline falla.
+#
+# El runner compartido del GitLab del curso usa el ejecutor "shell": ejecuta los comandos
+# directamente en su máquina, sin Docker, así que no admite `image:` ni `services:`.
+# - MongoDB: los tests arrancan su propio MongoDB temporal con scripts/ci-mongo.mjs (npm run test:ci).
+# - S3: los tests de integración lo simulan (aws-sdk-client-mock); el flujo contra RustFS real se
+#   prueba en local con `npm run test:e2e` (ver README → Tests).
+
+stages:
+  - verify
+
+verify:
+  stage: verify
+  # El runner compartido del GitLab del curso solo acepta jobs con esta etiqueta.
+  tags:
+    - cloudrun
+  variables:
+    NEXT_TELEMETRY_DISABLED: "1"
+    # Versión de MongoDB que descarga scripts/ci-mongo.mjs (misma serie 8.2 que docker-compose.yml;
+    # la 8.2.6 es la ya probada en el runner del curso),
+    # y dónde la guarda (cacheada entre pipelines).
+    MONGOMS_VERSION: "8.2.6"
+    MONGOMS_DOWNLOAD_DIR: "$CI_PROJECT_DIR/.cache/mongodb-binaries"
+  cache:
+    # Descargas de npm: se renuevan al cambiar el lockfile.
+    - key:
+        files:
+          - package-lock.json
+      paths:
+        - .npm/
+    # Binario de mongod: se renueva al cambiar de versión.
+    - key: mongodb-$MONGOMS_VERSION
+      paths:
+        - .cache/mongodb-binaries/
+  before_script:
+    # Entorno del runner, para diagnosticar fallos (Next.js necesita Node >= 20.9).
+    - node --version
+    - npm --version
+  script:
+    - npm ci --cache .npm --prefer-offline
+    - npm run format:check
+    - npm run lint
+    - npm run test:ci
+    - npm run build
+  # Porcentaje de líneas de la fila "All files" del informe de texto; GitLab lo muestra en el job y en el badge.
+  coverage: '/All files(?:\s*\|\s*[\d.]+){3}\s*\|\s*([\d.]+)/'
+  artifacts:
+    when: always
+    expire_in: 30 days
+    paths:
+      - coverage/
+    reports:
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage/cobertura-coverage.xml
