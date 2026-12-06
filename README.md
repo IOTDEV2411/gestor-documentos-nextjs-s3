@@ -1,7 +1,12 @@
 # 📄 Gestor de Documentos — Next.js + MongoDB + S3
 
-[![pipeline](https://gitlab.codecrypto.academy/simeonvega24/1.1.100-documents/badges/main/pipeline.svg)](https://gitlab.codecrypto.academy/simeonvega24/1.1.100-documents/-/pipelines)
-[![coverage](https://gitlab.codecrypto.academy/simeonvega24/1.1.100-documents/badges/main/coverage.svg)](https://gitlab.codecrypto.academy/simeonvega24/1.1.100-documents/-/pipelines)
+[![CI](https://github.com/IOTDEV2411/gestor-documentos-nextjs-s3/actions/workflows/ci.yml/badge.svg)](https://github.com/IOTDEV2411/gestor-documentos-nextjs-s3/actions/workflows/ci.yml)
+![cobertura](https://img.shields.io/badge/cobertura_de_l%C3%ADneas-98%25-brightgreen)
+
+> 🎓 Proyecto del máster **MISEIA** (CodeCrypto Academy). Este repositorio es la versión de
+> portafolio: el desarrollo y la evaluación se hicieron en el GitLab del curso, cuyo pipeline
+> ([`.gitlab-ci.yml`](.gitlab-ci.yml)) se conserva; aquí la CI corre en GitHub Actions, que además ejecuta los tests
+> end-to-end contra RustFS real y el recorrido de la interfaz con Playwright.
 
 Gestor documental web: **sube ficheros con sus metadatos, búscalos, edítalos, descárgalos y bórralos**.
 Los ficheros se guardan en un almacenamiento de objetos compatible con S3 (RustFS en local) y sus
@@ -12,7 +17,7 @@ solo en un bucket hace imposible buscarlos. Este proyecto separa los dos mundos:
 y **la información para encontrarlo va a MongoDB**, y la API los mantiene coherentes.
 
 - **Demo pública:** _pendiente de despliegue (ver [Despliegue](#-despliegue))_
-- **Repositorio:** <https://gitlab.codecrypto.academy/simeonvega24/1.1.100-documents>
+- **Repositorio:** <https://github.com/IOTDEV2411/gestor-documentos-nextjs-s3>
 
 ## ✨ Funcionalidades
 
@@ -86,7 +91,7 @@ sequenceDiagram
 | Base de datos | MongoDB 8.2 (driver nativo, sin ORM)                                                    |
 | Storage       | S3 compatible vía `@aws-sdk/client-s3` y `@aws-sdk/s3-request-presigner`                |
 | Local         | Docker Compose: MongoDB + RustFS 1.0.7                                                  |
-| Calidad       | Vitest + `@vitest/coverage-v8`, `aws-sdk-client-mock`, Playwright, ESLint, Prettier, GitLab CI |
+| Calidad       | Vitest + `@vitest/coverage-v8`, `aws-sdk-client-mock`, Playwright, ESLint, Prettier, GitHub Actions / GitLab CI |
 
 ### Estructura de carpetas
 
@@ -127,8 +132,8 @@ Las dependencias van en un solo sentido: Route Handlers → servicio → reposit
 **Requisitos:** Node.js ≥ 20.9 (probado con 24) y Docker Desktop (o Docker Engine con Compose v2).
 
 ```bash
-git clone https://gitlab.codecrypto.academy/simeonvega24/1.1.100-documents.git
-cd 1.1.100-documents
+git clone https://github.com/IOTDEV2411/gestor-documentos-nextjs-s3.git
+cd gestor-documentos-nextjs-s3
 npm install                      # instala las dependencias (package-lock.json)
 cp .env.example .env             # configuración local; los valores sirven tal cual
 docker compose up -d --wait      # MongoDB (27018) + RustFS (10000 API, 10001 consola); crea el bucket y su CORS
@@ -345,7 +350,7 @@ npm run bench            # benchmark de subida (app arrancada con npm start)
 | Interfaz    | `tests/ui`           |     1 | Recorrido completo en Chromium: vacío → subir con metadatos → rechazo de `.exe` (415) y de un metadato sin valor → buscar → filtros → editar → descargar → borrar |
 
 **Cobertura** (CI, `npm run test:ci`): **98,1 % de líneas** · 95,8 % de ramas · 95,1 % de funciones
-(umbral mínimo exigido: 80 % de líneas). El badge de arriba muestra el valor del último pipeline.
+(umbral mínimo exigido: 80 % de líneas). Medida en la CI (`npm run test:ci`).
 
 Los tests de integración usan la base `documents-test` (los e2e, `documents-e2e`), que se vacía antes
 de cada test; nunca tocan los datos de desarrollo.
@@ -357,10 +362,17 @@ Si falla, el informe con capturas y traza queda en `playwright-report/` (`npx pl
 
 ### Integración continua
 
-[`.gitlab-ci.yml`](.gitlab-ci.yml) ejecuta en cada push: `npm ci` → `format:check` → `lint` →
+**GitHub Actions** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)), en cada push y pull request:
+
+1. `verify`: `npm ci` → `format:check` → `lint` → `typecheck` → `test:ci` (tests con cobertura sobre un
+   MongoDB temporal) → `build`.
+2. `e2e` (si `verify` pasa): levanta MongoDB y RustFS con `docker compose` y ejecuta `npm run test:e2e`
+   (flujo de la API contra RustFS real) y `npm run test:ui` (Playwright en Chromium).
+
+**GitLab CI del curso** ([`.gitlab-ci.yml`](.gitlab-ci.yml) ejecuta en cada push: `npm ci` → `format:check` → `lint` →
 `test:ci` (tests con cobertura sobre un MongoDB temporal) → `build`. El runner del curso no tiene
 Docker, así que MongoDB se descarga y arranca dentro del job ([`scripts/ci-mongo.mjs`](scripts/ci-mongo.mjs))
-y S3 está simulado; los e2e contra RustFS se ejecutan en local.
+y S3 está simulado; por eso allí los e2e contra RustFS se ejecutan en local.
 
 ## 🧭 Decisiones
 
@@ -420,13 +432,3 @@ Plan ([ADR 0004](docs/adr/0004-rustfs-local-b2-produccion.md)): **Vercel** (app)
   un índice de texto o Atlas Search.
 - **Sin vista previa** de PDF o imágenes en la página (solo descarga).
 - La limpieza de subidas abandonadas depende de que haya nuevas subidas.
-
-<!-- BEGIN cc:que-se-valora -->
-¡Hola! Aquí te explico un poco qué es lo que miramos cuando corregimos tu proyecto "Documents". Así te haces una idea de dónde poner el foco.
-
-## 📋 Qué se valora
-
-Lo que más pesa es que tu proyecto funcione como se espera y que cumpla con todo lo que pide el enunciado. También es importante que tu código esté bien escrito y organizado, con una buena estructura. La documentación que incluyas y las decisiones que tomes en el proyecto también se valoran, aunque en menor medida. Y, por supuesto, el vídeo demo es una parte importante para que nos demuestres lo que has hecho.
-
-Recuerda que el enunciado es la guía principal y la evaluación no te penalizará por cosas que no se pidan explícitamente en él.
-<!-- END cc:que-se-valora -->

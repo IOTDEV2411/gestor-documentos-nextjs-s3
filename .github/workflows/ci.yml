@@ -1,0 +1,69 @@
+# CI de la versión de portafolio (GitHub). La del curso es .gitlab-ci.yml.
+# A diferencia del runner del curso, los de GitHub tienen Docker: aquí también se ejecutan los tests
+# end-to-end contra RustFS y MongoDB reales y el recorrido de la interfaz con Playwright.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  verify:
+    name: Formato, lint, tipos, tests con cobertura y build
+    runs-on: ubuntu-latest
+    env:
+      # MongoDB temporal de scripts/ci-mongo.mjs (npm run test:ci), cacheado entre ejecuciones.
+      MONGOMS_VERSION: "8.2.6"
+      MONGOMS_DOWNLOAD_DIR: ${{ github.workspace }}/.cache/mongodb-binaries
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/cache@v4
+        with:
+          path: .cache/mongodb-binaries
+          key: mongodb-${{ env.MONGOMS_VERSION }}-${{ runner.os }}
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test:ci
+      - run: npm run build
+
+  e2e:
+    name: E2E con RustFS y MongoDB reales + interfaz (Playwright)
+    runs-on: ubuntu-latest
+    needs: verify
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Valores de ejemplo de .env.example: solo sirven para la infraestructura efímera del job.
+      - run: cp .env.example .env
+      - name: Levantar MongoDB y RustFS (crea el bucket y su CORS)
+        run: docker compose up -d --wait
+      - run: npm run test:e2e
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:ui
+      - name: Informe de Playwright (si falla)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 14
+      - name: Logs de la infraestructura (si falla)
+        if: failure()
+        run: docker compose logs
